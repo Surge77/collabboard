@@ -38,7 +38,7 @@
     "@liveblocks/node": "3.25.2",
     "@liveblocks/react": "3.25.2",
     "@liveblocks/yjs": "3.25.2",
-    "@prisma/client": "6.19.3",
+    "@prisma/client": "7.10.1",
     "@upstash/redis": "1.41.1",
     "ai": "6.0.194",
     "jspdf": "4.2.1",
