@@ -30,7 +30,7 @@
     "prepare": "husky"
   },
   "dependencies": {
-    "@ai-sdk/google": "3.0.80",
+    "@ai-sdk/google": "4.0.138",
     "@auth/prisma-adapter": "2.11.3",
     "@dagrejs/dagre": "3.1.4",
     "@excalidraw/excalidraw": "0.18.1",
