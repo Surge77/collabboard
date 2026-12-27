@@ -76,4 +76,17 @@ describe('rateLimit (Upstash backend)', () => {
     expect(errorSpy).toHaveBeenCalled();
     errorSpy.mockRestore();
   });
+
+  it('keeps a local limit during an outage when the caller opts in', async () => {
+    evalFn.mockRejectedValue(new Error('network down'));
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const limit = await loadWithUpstash();
+    const options = { onOutage: 'local' } as const;
+    expect(await limit('k', 2, 1000, options)).toBe(true);
+    expect(await limit('k', 2, 1000, options)).toBe(true);
+    // Degraded, not disabled: the same limit still applies on this instance.
+    expect(await limit('k', 2, 1000, options)).toBe(false);
+    expect(errorSpy).toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
 });

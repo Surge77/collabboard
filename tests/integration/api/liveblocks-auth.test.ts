@@ -129,6 +129,16 @@ describe('POST /api/liveblocks-auth', () => {
     expect(resolveBoardAccess).not.toHaveBeenCalled();
   });
 
+  it('stays usable when the rate-limit store is down', async () => {
+    signedIn();
+    vi.mocked(resolveBoardAccess).mockResolvedValue({ board, role: 'admin' });
+    await POST(req({ room: ROOM }));
+    // Without this, an Upstash outage locks every user out of every board.
+    expect(rateLimit).toHaveBeenCalledWith('lb:auth:u1', expect.any(Number), expect.any(Number), {
+      onOutage: 'local',
+    });
+  });
+
   it('returns 500 when the realtime secret is not configured', async () => {
     signedIn();
     vi.stubEnv('LIVEBLOCKS_SECRET_KEY', '');

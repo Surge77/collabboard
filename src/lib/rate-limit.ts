@@ -38,7 +38,10 @@ function getRedis(): Redis | null {
 
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
-  redisClient = url && token ? new Redis({ url, token }) : null;
+  // One quick retry. The client's default (5, with exponential backoff) holds
+  // every request for over 4 seconds before an outage is reported.
+  redisClient =
+    url && token ? new Redis({ url, token, retry: { retries: 1, backoff: () => 200 } }) : null;
   return redisClient;
 }
 
@@ -53,10 +56,22 @@ if count == 1 then
 end
 return count`;
 
+interface RateLimitOptions {
+  // What to do when Upstash is configured but unreachable. 'deny' (default)
+  // protects cost-bearing endpoints. 'local' keeps the same limit per instance,
+  // for routes where denying would lock everyone out of the product.
+  onOutage?: 'deny' | 'local';
+}
+
 // Distributed fixed-window limiter, cross-instance because the counter lives in
 // Upstash. Mirrors the in-memory window semantics so the (key, limit, windowMs)
 // contract is unchanged for callers.
-export async function rateLimit(key: string, limit: number, windowMs: number): Promise<boolean> {
+export async function rateLimit(
+  key: string,
+  limit: number,
+  windowMs: number,
+  { onOutage = 'deny' }: RateLimitOptions = {}
+): Promise<boolean> {
   const redis = getRedis();
   // Upstash not configured (local dev, CI): the in-memory limiter is the
   // intended backend, so this is not a degraded path.
@@ -66,6 +81,10 @@ export async function rateLimit(key: string, limit: number, windowMs: number): P
     const count = await redis.eval<[number], number>(FIXED_WINDOW_SCRIPT, [key], [windowMs]);
     return count <= limit;
   } catch {
+    if (onOutage === 'local') {
+      console.error('[rate-limit] Upstash unreachable; limiting per instance');
+      return inMemoryRateLimit(key, limit, windowMs);
+    }
     // Upstash IS configured but unreachable: fail closed. Degrading to the
     // per-instance in-memory limiter here would let a user multiply their quota
     // by the number of warm serverless instances against the cost-bearing AI
