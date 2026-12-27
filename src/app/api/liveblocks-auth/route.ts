@@ -24,7 +24,12 @@ export async function POST(request: Request) {
     return new Response('Unauthorized', { status: 401 });
   }
 
-  if (!(await rateLimit(`lb:auth:${session.user.id}`, AUTH_RATE_LIMIT, WINDOW_MS))) {
+  // Every board needs this route to connect, so a rate-limit store outage must
+  // not deny it: fall back to a per-instance limit instead.
+  const allowed = await rateLimit(`lb:auth:${session.user.id}`, AUTH_RATE_LIMIT, WINDOW_MS, {
+    onOutage: 'local',
+  });
+  if (!allowed) {
     return new Response('Too many requests', { status: 429 });
   }
 
